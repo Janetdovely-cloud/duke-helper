@@ -896,6 +896,47 @@ def read_participants(page):
                 # 「Joining...」的人還沒真正進來（常是督課助手重開前留下的殘影），不算人數、也不當成老師
                 real = [x for x in (items or []) if not JOINING_RE.search(x.get("text", ""))]
                 if real:
+                    # 針對 Zoom 虛擬捲動名單（一次只顯示約 8-10 人），嘗試捲動並合併所有名單
+                    try:
+                        seen = {x.get("text", ""): x for x in real}
+                        info = fr.evaluate("""() => {
+                            const list = document.querySelector('[class*="participants-section"] [style*="overflow"], [class*="participants-list"], .participants-ul, [role="list"]');
+                            if (!list) return null;
+                            let el = list;
+                            while (el && el.scrollHeight <= el.clientHeight + 20 && el.parentElement) el = el.parentElement;
+                            if (!el || el.scrollHeight <= el.clientHeight + 20) return null;
+                            const max = el.scrollHeight - el.clientHeight;
+                            const steps = [];
+                            for (let y = el.clientHeight; y < max; y += Math.max(200, el.clientHeight - 60)) steps.push(y);
+                            steps.push(max);
+                            el.scrollTop = 0;
+                            return {max, steps: steps.slice(0, 8)};
+                        }""")
+                        if info and info.get("steps"):
+                            for y in info["steps"]:
+                                fr.evaluate("""(pos) => {
+                                    const list = document.querySelector('[class*="participants-section"] [style*="overflow"], [class*="participants-list"], .participants-ul, [role="list"]');
+                                    if (!list) return;
+                                    let el = list;
+                                    while (el && el.scrollHeight <= el.clientHeight + 20 && el.parentElement) el = el.parentElement;
+                                    if (el) el.scrollTop = pos;
+                                }""", y)
+                                page.wait_for_timeout(150)
+                                more = fr.evaluate(js) or []
+                                for m in more:
+                                    tx = m.get("text", "")
+                                    if tx and not JOINING_RE.search(tx) and tx not in seen:
+                                        seen[tx] = m
+                            fr.evaluate("""() => {
+                                const list = document.querySelector('[class*="participants-section"] [style*="overflow"], [class*="participants-list"], .participants-ul, [role="list"]');
+                                if (!list) return;
+                                let el = list;
+                                while (el && el.scrollHeight <= el.clientHeight + 20 && el.parentElement) el = el.parentElement;
+                                if (el) el.scrollTop = 0;
+                            }""")
+                            real = list(seen.values())
+                    except Exception:
+                        pass
                     return real
         if attempt < 2:
             wake_toolbar(page)
@@ -1848,8 +1889,11 @@ def check(sess):
         sess.teacher_key = zoom_name_of(item)
     started = t >= sess.start + dt.timedelta(minutes=T("absent_alert_minutes", 0))
 
-    # 上課時間到：老師沒有上線
+    # 上課時間到：老師沒有上線（連續 3 次檢查都找不到才提醒，避免短暫刷新或捲動誤報）
     if not item:
+        sess.absent_miss = getattr(sess, "absent_miss", 0) + 1
+        if sess.absent_miss < 3:
+            return
         if started and sess.absent_alerts < T("absent_max_alerts", 3) and (
                 not sess.last_absent_alert or
                 (t - sess.last_absent_alert).total_seconds() / 60 >= T("absent_repeat_minutes", 5)):
@@ -1860,6 +1904,7 @@ def check(sess):
                   f"{sess.label}｜上課時間已過 {late:.0f} 分鐘，教室裡找不到老師（目前 {len(items)} 人在線）")
             log("老師未上線", sess, f"第 {sess.absent_alerts} 次通知，在線 {len(items)} 人")
         return
+    sess.absent_miss = 0
     if sess.absent_alerts:
         if how == "name":  # 只有名字比對到才確定是老師；改看主持人的情況由下方「辨識不出老師」通知
             alert("老師已上線", f"{sess.label}｜老師已進入教室")

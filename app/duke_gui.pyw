@@ -11,7 +11,7 @@ from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("DUKE_HOME") or APP_DIR.parent)
-VERSION = "1.0.6"
+VERSION = "1.0.7"
 UPDATE_REPO = "Janetdovely-cloud/duke-helper"
 UPDATE_BRANCH = "main"
 
