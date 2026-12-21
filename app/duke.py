@@ -2005,6 +2005,8 @@ def process_sessions(sessions, should_stop=lambda: False):
                 s.flags.add("done")
                 log("下課離開教室", s)
                 continue
+            if getattr(s, "pause_until", None) and now() < s.pause_until:
+                continue
             check(s)
         except KeyboardInterrupt:
             raise

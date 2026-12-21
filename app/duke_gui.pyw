@@ -11,7 +11,7 @@ from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("DUKE_HOME") or APP_DIR.parent)
-VERSION = "1.0.9"
+VERSION = "1.0.10"
 UPDATE_REPO = "Janetdovely-cloud/duke-helper"
 UPDATE_BRANCH = "main"
 REPORT_URL = "https://script.google.com/macros/s/AKfycbxu7y6rMm4sOmyj1uNRg5X4NLgzJYJpCz5LEM6cl2OpaGg3qXbr46NZccr8DxviNfdx/exec"
@@ -555,6 +555,9 @@ class App(tk.Tk):
             "【重新整理課表／找不到看課表】\n"
             "• 停在學管首頁找不到看課表時，程式會自動重新嘗試從選單進入看課表。\n"
             "• 也能直接按頂部的「重新整理課表」按鈕，不用停止督課就能立刻重讀課表。\n\n"
+            "【暫停提醒（練習／休息時間）】\n"
+            "• 老師帶實作練習或休息時，可在課程上按右鍵 →「暫停提醒 30 分鐘（練習／休息中）」。\n"
+            "• 暫停期間不會關掉 Zoom，也不會發出無聲、靜音、未分享或未上線提醒；時間到自動恢復。\n\n"
             "【檢查更新與回報問題】\n"
             "• 按頂部「檢查更新」，程式會自動比對 GitHub 最新版本；有新版會先備份舊版再自動更新（不會動到設定與紀錄）。\n"
             "• 遇到問題時，按頂部「回報問題」，填寫狀況並可選擇附上截圖，程式會自動帶入今天的錯誤紀錄送出。\n\n"
@@ -810,6 +813,8 @@ class App(tk.Tk):
             elif s:
                 if "done" in s.flags:
                     state, tag = "已下課", "done"
+                elif getattr(s, "pause_until", None) and now < s.pause_until:
+                    state, tag = f"暫停提醒至 {s.pause_until:%H:%M}", "done"
                 elif s.page and not s.joined_at:
                     state = "進入教室中"
                 elif s.joined_at:
@@ -1018,10 +1023,28 @@ class App(tk.Tk):
             menu.add_command(label="恢復督課這堂課", command=lambda: self._toggle_ignore(key, False))
         else:
             menu.add_command(label="忽略這堂課（今天不督／關閉 Zoom）", command=lambda: self._toggle_ignore(key, True))
+        sessions = self.worker.sessions if self.worker else None
+        s = sessions.get(key) if sessions else None
+        if s:
+            paused = getattr(s, "pause_until", None) and duke.now() < s.pause_until
+            if paused:
+                menu.add_command(label="取消暫停提醒（立即恢復監控）", command=lambda: self._set_pause(s, 0))
+            else:
+                menu.add_command(label="暫停提醒 30 分鐘（練習／休息中）", command=lambda: self._set_pause(s, 30))
         try:
             menu.tk_popup(event.x_root, event.y_root)
         finally:
             menu.grab_release()
+
+    def _set_pause(self, s, minutes):
+        import datetime as _dt
+        if minutes > 0:
+            s.pause_until = duke.now() + _dt.timedelta(minutes=minutes)
+            print(f"[{duke.now():%H:%M:%S}] 已暫停提醒 {minutes} 分鐘（至 {s.pause_until:%H:%M}）｜{s.label}", flush=True)
+        else:
+            s.pause_until = None
+            print(f"[{duke.now():%H:%M:%S}] 已取消暫停提醒，恢復監控｜{s.label}", flush=True)
+        self.refresh_table()
 
     def _toggle_ignore(self, key, ignore):
         sessions = self.worker.sessions if self.worker else None
