@@ -11,9 +11,10 @@ from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("DUKE_HOME") or APP_DIR.parent)
-VERSION = "1.0.7"
+VERSION = "1.0.8"
 UPDATE_REPO = "Janetdovely-cloud/duke-helper"
 UPDATE_BRANCH = "main"
+REPORT_URL = "https://script.google.com/macros/s/AKfycbxu7y6rMm4sOmyj1uNRg5X4NLgzJYJpCz5LEM6cl2OpaGg3qXbr46NZccr8DxviNfdx/exec"
 
 # ───────── 輸出導向視窗（pythonw 沒有黑色視窗）─────────
 LOG_Q = queue.Queue()
@@ -364,6 +365,7 @@ class App(tk.Tk):
         self.btn_stop.pack(side="left", padx=4)
         ttk.Button(bar, text="重新整理課表", command=self.force_refresh_schedule).pack(side="left", padx=4)
         ttk.Button(bar, text="檢查更新", command=self.check_update).pack(side="left", padx=4)
+        ttk.Button(bar, text="回報問題", command=self.open_report_dialog).pack(side="left", padx=4)
         ttk.Button(bar, text="測試通知", command=self.test_alert).pack(side="left", padx=4)
         ttk.Button(bar, text="開啟紀錄資料夾", command=self.open_logs).pack(side="left", padx=4)
         ttk.Separator(self).pack(fill="x")
@@ -882,6 +884,101 @@ class App(tk.Tk):
             messagebox.showinfo("更新完成", f"已成功更新至 v{remote_v}！\n舊版已備份至：\n{bak.name}\n\n請關閉並重新開啟「督課助手」以套用新版本。")
         except Exception as e:
             messagebox.showerror("更新失敗", f"下載或覆蓋檔案時發生錯誤（原本的程式未被損壞）：\n\n{e}")
+
+    def open_report_dialog(self):
+        import base64, urllib.request
+        from tkinter import filedialog
+        win = tk.Toplevel(self)
+        win.title("回報問題")
+        win.geometry("500x430")
+        win.transient(self)
+        win.grab_set()
+
+        tk.Label(win, text="回報人／分校（選填）：").pack(anchor="w", padx=14, pady=(12, 2))
+        var_who = tk.StringVar()
+        ttk.Entry(win, textvariable=var_who, width=48).pack(padx=14, fill="x")
+
+        tk.Label(win, text="遇到什麼問題？").pack(anchor="w", padx=14, pady=(10, 2))
+        txt_msg = ScrolledText(win, height=7, font=("Microsoft JhengHei UI", 10), wrap="word")
+        txt_msg.pack(padx=14, fill="both", expand=True)
+
+        var_img = tk.StringVar()
+        row_img = tk.Frame(win)
+        row_img.pack(fill="x", padx=14, pady=(10, 4))
+        tk.Label(row_img, text="附圖（選填）：").pack(side="left")
+        ttk.Entry(row_img, textvariable=var_img, width=32).pack(side="left", padx=4, fill="x", expand=True)
+
+        def pick_img():
+            p = filedialog.askopenfilename(
+                parent=win,
+                title="選擇截圖檔案",
+                filetypes=[("圖片檔", "*.png;*.jpg;*.jpeg"), ("所有檔案", "*.*")],
+            )
+            if p:
+                var_img.set(p)
+
+        ttk.Button(row_img, text="選擇圖片", command=pick_img).pack(side="left")
+
+        var_logs = tk.BooleanVar(value=True)
+        ttk.Checkbutton(win, text="自動附上今天的錯誤紀錄（幫助排查原因）", variable=var_logs).pack(anchor="w", padx=14, pady=(4, 8))
+
+        def send():
+            msg = txt_msg.get("1.0", "end").strip()
+            if not msg:
+                messagebox.showwarning("回報問題", "請簡單填寫遇到的問題。", parent=win)
+                return
+            report_url = ((self.cfg.get("report") or {}).get("url") or "").strip() if hasattr(self, "cfg") and isinstance(self.cfg, dict) else ""
+            if not report_url:
+                try:
+                    raw = duke.load_config() if duke else {}
+                    report_url = ((raw.get("report") or {}).get("url") or "").strip()
+                except Exception:
+                    report_url = ""
+            if not report_url:
+                report_url = REPORT_URL
+            if not report_url:
+                messagebox.showinfo("尚未設定回報網址", "目前還沒設定 Google Drive 回報網址（config.yaml 的 report.url）。\n請先聯絡 Janet 取得設定。", parent=win)
+                return
+            payload = {
+                "reporter": var_who.get().strip(),
+                "version": VERSION,
+                "message": msg,
+            }
+            img_path = var_img.get().strip()
+            if img_path and Path(img_path).exists():
+                payload["screenshot_name"] = Path(img_path).name
+                payload["screenshot_b64"] = base64.b64encode(Path(img_path).read_bytes()).decode("ascii")
+            if var_logs.get():
+                err_f = ROOT / "logs" / "error.log"
+                if err_f.exists():
+                    try:
+                        lines = err_f.read_text(encoding="utf-8", errors="ignore").splitlines()
+                        payload["error_log"] = "\n".join(lines[-200:])
+                    except Exception:
+                        pass
+                csv_f = ROOT / "logs" / f"督課紀錄_{time.strftime('%Y%m%d')}.csv"
+                if csv_f.exists():
+                    try:
+                        payload["csv_log"] = csv_f.read_text(encoding="utf-8-sig", errors="ignore")
+                    except Exception:
+                        pass
+            try:
+                body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+                req = urllib.request.Request(report_url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    res = json.loads(r.read().decode("utf-8"))
+                if res.get("ok"):
+                    messagebox.showinfo("回報成功", "問題已成功送到 Google Drive，感謝你的回報！", parent=win)
+                    win.destroy()
+                else:
+                    messagebox.showerror("回報失敗", f"伺服器回傳錯誤：{res.get('error')}", parent=win)
+            except Exception as e:
+                messagebox.showerror("回報失敗", f"送出時發生錯誤，請檢查網路連線：\n\n{e}", parent=win)
+
+        bar = tk.Frame(win)
+        bar.pack(fill="x", padx=14, pady=(0, 12))
+        ttk.Button(bar, text="送出回報", style="Accent.TButton", command=send).pack(side="right")
+        ttk.Button(bar, text="取消", command=win.destroy).pack(side="right", padx=6)
 
     def force_refresh_schedule(self):
         if self.worker and self.worker.is_alive():
