@@ -896,7 +896,10 @@ def read_participants(page):
                 # 「Joining...」的人還沒真正進來（常是督課助手重開前留下的殘影），不算人數、也不當成老師
                 real = [x for x in (items or []) if not JOINING_RE.search(x.get("text", ""))]
                 if real:
-                    # 針對 Zoom 虛擬捲動名單（一次只顯示約 8-10 人），嘗試捲動並合併所有名單
+                    # 主持人通常固定在與會者前 5 位：若前 5 位已有主持人，直接採用、不用捲動，避免名單亂跳
+                    if any(re.search(r"host|主持人", x.get("text", ""), re.I) for x in real[:5]):
+                        return real
+                    # 前 5 位找不到主持人時，才捲動並合併完整名單
                     try:
                         seen = {x.get("text", ""): x for x in real}
                         info = fr.evaluate("""() => {
