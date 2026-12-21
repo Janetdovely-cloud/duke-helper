@@ -11,7 +11,7 @@ from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("DUKE_HOME") or APP_DIR.parent)
-VERSION = "1.0.10"
+VERSION = "1.0.11"
 UPDATE_REPO = "Janetdovely-cloud/duke-helper"
 UPDATE_BRANCH = "main"
 REPORT_URL = "https://script.google.com/macros/s/AKfycbxu7y6rMm4sOmyj1uNRg5X4NLgzJYJpCz5LEM6cl2OpaGg3qXbr46NZccr8DxviNfdx/exec"
@@ -556,7 +556,7 @@ class App(tk.Tk):
             "• 停在學管首頁找不到看課表時，程式會自動重新嘗試從選單進入看課表。\n"
             "• 也能直接按頂部的「重新整理課表」按鈕，不用停止督課就能立刻重讀課表。\n\n"
             "【暫停提醒（練習／休息時間）】\n"
-            "• 老師帶實作練習或休息時，可在課程上按右鍵 →「暫停提醒 30 分鐘（練習／休息中）」。\n"
+            "• 老師帶實作練習或休息時，可在課程上按右鍵 →「暫停提醒（練習／休息中）…」，自行輸入要暫停幾分鐘（預設 30 分鐘）。\n"
             "• 暫停期間不會關掉 Zoom，也不會發出無聲、靜音、未分享或未上線提醒；時間到自動恢復。\n\n"
             "【檢查更新與回報問題】\n"
             "• 按頂部「檢查更新」，程式會自動比對 GitHub 最新版本；有新版會先備份舊版再自動更新（不會動到設定與紀錄）。\n"
@@ -1030,11 +1030,24 @@ class App(tk.Tk):
             if paused:
                 menu.add_command(label="取消暫停提醒（立即恢復監控）", command=lambda: self._set_pause(s, 0))
             else:
-                menu.add_command(label="暫停提醒 30 分鐘（練習／休息中）", command=lambda: self._set_pause(s, 30))
+                menu.add_command(label="暫停提醒（練習／休息中）…", command=lambda: self._ask_pause(s))
         try:
             menu.tk_popup(event.x_root, event.y_root)
         finally:
             menu.grab_release()
+
+    def _ask_pause(self, s):
+        from tkinter import simpledialog
+        mins = simpledialog.askinteger(
+            "暫停提醒",
+            "請輸入要暫停提醒幾分鐘（例如 15、30、45）：",
+            initialvalue=30,
+            minvalue=1,
+            maxvalue=240,
+            parent=self,
+        )
+        if mins:
+            self._set_pause(s, mins)
 
     def _set_pause(self, s, minutes):
         import datetime as _dt
