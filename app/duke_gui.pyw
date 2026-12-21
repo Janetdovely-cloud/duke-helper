@@ -11,7 +11,7 @@ from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("DUKE_HOME") or APP_DIR.parent)
-VERSION = "1.1.2"
+VERSION = "1.1.3"
 UPDATE_REPO = "Janetdovely-cloud/duke-helper"
 UPDATE_BRANCH = "main"
 REPORT_URL = "https://script.google.com/macros/s/AKfycbxu7y6rMm4sOmyj1uNRg5X4NLgzJYJpCz5LEM6cl2OpaGg3qXbr46NZccr8DxviNfdx/exec"
@@ -330,6 +330,7 @@ class App(tk.Tk):
         self._build()
         self.protocol("WM_DELETE_WINDOW", self.on_close)
         self.after(500, self.tick)
+        self.after(2000, lambda: threading.Thread(target=self.check_update, args=(True,), daemon=True).start())
         if CORE_ERR:
             messagebox.showerror("督課助手", "督課程式載入失敗，請把 logs\\error.log 交給維護人員。\n\n" + CORE_ERR[-600:])
         elif not str(self.cfg["system"].get("schedule_url", "")).startswith("http"):
@@ -850,7 +851,7 @@ class App(tk.Tk):
             self.tree.delete(extra)
 
 
-    def check_update(self):
+    def check_update(self, silent=False):
         import json, urllib.request, shutil
         base = f"https://raw.githubusercontent.com/{UPDATE_REPO}/{UPDATE_BRANCH}"
         ts = int(time.time())
@@ -859,11 +860,13 @@ class App(tk.Tk):
             with urllib.request.urlopen(req, timeout=10) as r:
                 info = json.loads(r.read().decode("utf-8"))
         except Exception as e:
-            messagebox.showerror("檢查更新", f"無法連線到更新伺服器，請確認網路或 GitHub 尚未上傳檔案。\n\n{e}")
+            if not silent:
+                messagebox.showerror("檢查更新", f"無法連線到更新伺服器，請確認網路或 GitHub 尚未上傳檔案。\n\n{e}")
             return
         remote_v = str(info.get("version", "")).strip()
         if not remote_v:
-            messagebox.showerror("檢查更新", "遠端 version.json 格式有誤。")
+            if not silent:
+                messagebox.showerror("檢查更新", "遠端 version.json 格式有誤。")
             return
 
         def _ver(v):
@@ -873,8 +876,16 @@ class App(tk.Tk):
                 return (0,)
 
         if _ver(remote_v) <= _ver(VERSION):
-            messagebox.showinfo("檢查更新", f"目前已經是最新版本（v{VERSION}）。")
+            if not silent:
+                messagebox.showinfo("檢查更新", f"目前已經是最新版本（v{VERSION}）。")
             return
+        if silent:
+            self.after(0, lambda: self._prompt_update(base, ts, remote_v, info))
+        else:
+            self._prompt_update(base, ts, remote_v, info)
+
+    def _prompt_update(self, base, ts, remote_v, info):
+        import urllib.request, shutil
         notes = str(info.get("notes", "")).strip()
         msg = f"發現新版本：v{remote_v}（目前為 v{VERSION}）"
         if notes:
