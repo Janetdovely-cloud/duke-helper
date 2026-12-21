@@ -11,7 +11,7 @@ from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("DUKE_HOME") or APP_DIR.parent)
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 UPDATE_REPO = "Janetdovely-cloud/duke-helper"
 UPDATE_BRANCH = "main"
 REPORT_URL = "https://script.google.com/macros/s/AKfycbxu7y6rMm4sOmyj1uNRg5X4NLgzJYJpCz5LEM6cl2OpaGg3qXbr46NZccr8DxviNfdx/exec"
@@ -851,7 +851,7 @@ class App(tk.Tk):
 
 
     def check_update(self):
-        import urllib.request, shutil
+        import json, urllib.request, shutil
         base = f"https://raw.githubusercontent.com/{UPDATE_REPO}/{UPDATE_BRANCH}"
         ts = int(time.time())
         try:
@@ -905,7 +905,7 @@ class App(tk.Tk):
             messagebox.showerror("更新失敗", f"下載或覆蓋檔案時發生錯誤（原本的程式未被損壞）：\n\n{e}")
 
     def open_report_dialog(self):
-        import base64, urllib.request
+        import base64, json, urllib.request
         from tkinter import filedialog
         win = tk.Toplevel(self)
         win.title("回報問題")
