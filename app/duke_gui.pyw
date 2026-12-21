@@ -11,7 +11,7 @@ from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("DUKE_HOME") or APP_DIR.parent)
-VERSION = "1.0.8"
+VERSION = "1.0.9"
 UPDATE_REPO = "Janetdovely-cloud/duke-helper"
 UPDATE_BRANCH = "main"
 REPORT_URL = "https://script.google.com/macros/s/AKfycbxu7y6rMm4sOmyj1uNRg5X4NLgzJYJpCz5LEM6cl2OpaGg3qXbr46NZccr8DxviNfdx/exec"
@@ -548,8 +548,22 @@ class App(tk.Tk):
             "• 提醒後仍未改善，每 5 分鐘再提醒，最多 3 次，之後只通知督課人員。\n"
             "• 私訊選不到老師時不會傳給全班，會請你手動提醒。\n"
             "• 時間和提醒內容都可以在「設定」分頁修改。\n\n"
+            "【忽略／恢復課程（多台電腦分工督課）】\n"
+            "• 在「督課狀態」的課程上按滑鼠右鍵 →「忽略這堂課（今天不督／關閉 Zoom）」。\n"
+            "• 如果該堂 Zoom 還開著，會順便幫你關掉；狀態欄會顯示「已忽略」，不會再自動點 ENTER 或重開。\n"
+            "• 規則只限當天有效，隔天重新啟動就自動恢復。想改回這台電腦督，按右鍵 →「恢復督課這堂課」。\n\n"
+            "【重新整理課表／找不到看課表】\n"
+            "• 停在學管首頁找不到看課表時，程式會自動重新嘗試從選單進入看課表。\n"
+            "• 也能直接按頂部的「重新整理課表」按鈕，不用停止督課就能立刻重讀課表。\n\n"
+            "【檢查更新與回報問題】\n"
+            "• 按頂部「檢查更新」，程式會自動比對 GitHub 最新版本；有新版會先備份舊版再自動更新（不會動到設定與紀錄）。\n"
+            "• 遇到問題時，按頂部「回報問題」，填寫狀況並可選擇附上截圖，程式會自動帶入今天的錯誤紀錄送出。\n\n"
+            "【穩定性與誤報修正】\n"
+            "• 學管瀏覽器加入穩定啟動參數，閃退重開或需要重新登入時會跳出提醒並將瀏覽器帶到最前面。\n"
+            "• 讀取 Zoom 參與者名單時會自動捲動合併完整名單，且「老師未上線」改為連續 3 次檢查找不到才提醒，減少誤報。\n\n"
             "【遇到問題】\n"
-            "按「開啟紀錄資料夾」，把 logs 資料夾裡的檔案和畫面截圖交給維護人員。\n"
+            "可優先按頂部的「回報問題」一鍵送出狀況、截圖與今日紀錄。\n"
+            "或按「開啟紀錄資料夾」，把 logs 資料夾裡的檔案交給維護人員。\n"
             "完整說明請看資料夾裡的「督課助手_使用說明書_v1.0.5.pdf」。"
         )
         t = ScrolledText(self.tab_help, wrap="word", relief="flat", font=("Microsoft JhengHei UI", 11),
