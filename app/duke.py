@@ -1583,6 +1583,7 @@ class Session:
         self.page = None
         self.ctx = None          # 這堂課專用的瀏覽器視窗
         self.slot = None
+        self.host_key = c.get("host_key", "")
         self.link = None         # (會議號碼, 密碼)；重進教室時沿用，不再重點 ENTER
         self.link_cached = False
         self.nav_first = None    # 第一次開啟 Zoom 連結的時間
@@ -1902,6 +1903,11 @@ def check(sess):
         log("已進入教室", sess)
         if "notin" in sess.flags:
             alert("督課助手已進入教室", f"{sess.label}｜開始檢查老師的麥克風與分享畫面")
+        if (CFG.get("zoom") or {}).get("auto_claim_host") and getattr(sess, "host_key", ""):
+            if claim_host(pg, sess.host_key):
+                log("已領取主持人權限", sess)
+            else:
+                log("嘗試領取主持人權限失敗", sess)
 
     items = read_participants(pg)
     if not items:
