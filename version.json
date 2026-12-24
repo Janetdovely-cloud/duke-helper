@@ -1,6 +1,6 @@
 {
-  "version": "1.1.3",
-  "notes": "1. 新增「啟動時自動檢查更新」：打開督課助手時在背景自動比對，有新版才跳出視窗提醒一鍵更新",
+  "version": "1.1.4",
+  "notes": "1. 講師判讀支援 Host 或 Co-host 聯席主持人（自動排除「督課助理」自己）\n2. 新增自動領取主持人（Claim Host）功能，從看課表讀取主持人密碼（可在 config.yaml 設 zoom.auto_claim_host: true 開啟）",
   "files": [
     "app/duke.py",
     "app/duke_gui.pyw"

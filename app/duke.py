@@ -588,8 +588,10 @@ def rows_to_classes(res, use_branch=True):
         s, e = get("開始時間"), get("結束時間")
         if not re.match(r"^\d{1,2}:\d{2}$", s) or not re.match(r"^\d{1,2}:\d{2}$", e):
             continue
+        hk_m = re.search(r"主持人密碼\s*[:：]\s*(\d{4,10})", r["html"] + " " + " ".join(c))
         out.append(dict(idx=r["idx"], start=s, end=e, teacher=get("老師"),
-                        title=get("班級名稱"), branch=get("開課分校"), html=r["html"]))
+                        title=get("班級名稱"), branch=get("開課分校"), html=r["html"],
+                        host_key=hk_m.group(1) if hk_m else ""))
     branches = (CFG.get("system") or {}).get("branches") or []
     if branches and use_branch:
         out = [x for x in out if any(b in x["branch"] for b in branches)]
@@ -1002,11 +1004,39 @@ HOST_RE = re.compile(r"\bhost\b|主持人", re.I)
 COHOST_RE = re.compile(r"co-?host|聯合主持人|共同主持人", re.I)
 
 
+def claim_host(page, host_key):
+    """使用學管看課表上的主持人密碼自動領取主持人（Claim Host）。絕不記錄密碼內容。"""
+    if not host_key:
+        return False
+    try:
+        read_participants(page)
+        if not click_button(page, [r"claim host", r"領取主持人", r"取得主持人"]):
+            return False
+        page.wait_for_timeout(800)
+        for fr in frames(page):
+            try:
+                inp = fr.locator("input[type='text'], input[type='password'], input:not([type])")
+                if inp.count():
+                    inp.first.fill(str(host_key))
+                    page.wait_for_timeout(300)
+                    if click_button(page, [r"^claim$", r"^claim host$", r"^確定$", r"^領取"]):
+                        return True
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return False
+
+
 def find_host(items):
-    """找主持人（不含聯合主持人和督課助理自己）"""
+    """先找 Host（排除自己）；若找不到再找 Co-host 聯席主持人（排除自己）"""
     for it in items:
         s = it["label"] + " " + it["text"]
         if HOST_RE.search(s) and not COHOST_RE.search(s) and not ME_RE.search(s):
+            return it
+    for it in items:
+        s = it["label"] + " " + it["text"]
+        if COHOST_RE.search(s) and not ME_RE.search(s):
             return it
     return None
 
