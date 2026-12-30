@@ -588,7 +588,8 @@ def rows_to_classes(res, use_branch=True):
         s, e = get("開始時間"), get("結束時間")
         if not re.match(r"^\d{1,2}:\d{2}$", s) or not re.match(r"^\d{1,2}:\d{2}$", e):
             continue
-        hk_m = re.search(r"主持人密碼\s*[:：]\s*(\d{4,10})", r["html"] + " " + " ".join(c))
+        plain = re.sub(r"<[^>]+>|&nbsp;", " ", r["html"] + " " + " ".join(c))
+        hk_m = re.search(r"主持人密碼\D{0,10}(\d{4,10})", plain)
         out.append(dict(idx=r["idx"], start=s, end=e, teacher=get("老師"),
                         title=get("班級名稱"), branch=get("開課分校"), html=r["html"],
                         host_key=hk_m.group(1) if hk_m else ""))
@@ -1903,16 +1904,19 @@ def check(sess):
         log("已進入教室", sess)
         if "notin" in sess.flags:
             alert("督課助手已進入教室", f"{sess.label}｜開始檢查老師的麥克風與分享畫面")
-        if (CFG.get("zoom") or {}).get("auto_claim_host", True) and getattr(sess, "host_key", ""):
-            cur_items = read_participants(pg)
-            has_host = any(HOST_RE.search(x["label"] + " " + x["text"]) and not COHOST_RE.search(x["label"] + " " + x["text"])
-                           for x in (cur_items or []))
-            if has_host:
-                log("教室已有主持人，略過領取主持人權限", sess)
-            elif claim_host(pg, sess.host_key):
-                log("已領取主持人權限", sess)
+        if (CFG.get("zoom") or {}).get("auto_claim_host", True):
+            if not getattr(sess, "host_key", ""):
+                log("看課表未抓到主持人密碼，略過領取主持人", sess)
             else:
-                log("嘗試領取主持人權限失敗", sess)
+                cur_items = read_participants(pg)
+                has_host = any(HOST_RE.search(x["label"] + " " + x["text"]) and not COHOST_RE.search(x["label"] + " " + x["text"])
+                               for x in (cur_items or []))
+                if has_host:
+                    log("教室已有主持人，略過領取主持人權限", sess)
+                elif claim_host(pg, sess.host_key):
+                    log("已領取主持人權限", sess)
+                else:
+                    log("嘗試領取主持人權限失敗", sess)
 
     items = read_participants(pg)
     if not items:
