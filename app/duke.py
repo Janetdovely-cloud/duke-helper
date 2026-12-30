@@ -899,10 +899,28 @@ def read_participants(page):
                 # 「Joining...」的人還沒真正進來（常是督課助手重開前留下的殘影），不算人數、也不當成老師
                 real = [x for x in (items or []) if not JOINING_RE.search(x.get("text", ""))]
                 if real:
-                    # 主持人通常固定在與會者前 5 位：若前 5 位已有主持人，直接採用、不用捲動，避免名單亂跳
+                    # 主持人／聯席主持人固定在與會者最上方前 5 位：
+                    # 若目前畫面沒有看到任何 Host/Co-host，先把清單捲回最頂部再抓一次
+                    if not any(re.search(r"host|主持人", x.get("text", ""), re.I) for x in real[:5]):
+                        try:
+                            fr.evaluate("""() => {
+                                const list = document.querySelector('[class*="participants-section"] [style*="overflow"], [class*="participants-list"], .participants-ul, [role="list"]');
+                                if (!list) return;
+                                let el = list;
+                                while (el && el.scrollHeight <= el.clientHeight + 20 && el.parentElement) el = el.parentElement;
+                                if (el) el.scrollTop = 0;
+                            }""")
+                            page.wait_for_timeout(150)
+                            top_items = fr.evaluate(js) or []
+                            top_real = [x for x in top_items if not JOINING_RE.search(x.get("text", ""))]
+                            if top_real:
+                                real = top_real
+                        except Exception:
+                            pass
+                    # 若前 5 位已有主持人／聯席主持人，直接採用、不用捲動，避免名單亂跳
                     if any(re.search(r"host|主持人", x.get("text", ""), re.I) for x in real[:5]):
                         return real
-                    # 前 5 位找不到主持人時，才捲動並合併完整名單
+                    # 前 5 位仍找不到時，才捲動並合併完整名單
                     try:
                         seen = {x.get("text", ""): x for x in real}
                         info = fr.evaluate("""() => {
