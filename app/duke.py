@@ -1903,8 +1903,13 @@ def check(sess):
         log("已進入教室", sess)
         if "notin" in sess.flags:
             alert("督課助手已進入教室", f"{sess.label}｜開始檢查老師的麥克風與分享畫面")
-        if (CFG.get("zoom") or {}).get("auto_claim_host") and getattr(sess, "host_key", ""):
-            if claim_host(pg, sess.host_key):
+        if (CFG.get("zoom") or {}).get("auto_claim_host", True) and getattr(sess, "host_key", ""):
+            cur_items = read_participants(pg)
+            has_host = any(HOST_RE.search(x["label"] + " " + x["text"]) and not COHOST_RE.search(x["label"] + " " + x["text"])
+                           for x in (cur_items or []))
+            if has_host:
+                log("教室已有主持人，略過領取主持人權限", sess)
+            elif claim_host(pg, sess.host_key):
                 log("已領取主持人權限", sess)
             else:
                 log("嘗試領取主持人權限失敗", sess)

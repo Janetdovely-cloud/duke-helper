@@ -11,7 +11,7 @@ from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("DUKE_HOME") or APP_DIR.parent)
-VERSION = "1.1.5"
+VERSION = "1.1.6"
 UPDATE_REPO = "Janetdovely-cloud/duke-helper"
 UPDATE_BRANCH = "main"
 REPORT_URL = "https://script.google.com/macros/s/AKfycbxu7y6rMm4sOmyj1uNRg5X4NLgzJYJpCz5LEM6cl2OpaGg3qXbr46NZccr8DxviNfdx/exec"
@@ -561,7 +561,7 @@ class App(tk.Tk):
             "• 暫停期間不會關掉 Zoom，也不會發出無聲、靜音、未分享或未上線提醒；時間到自動恢復。\n\n"
             "【主持人／聯席主持人辨識】\n"
             "• 判讀講師時會優先找主持人（Host），找不到時再找聯席主持人（Co-host），並自動排除「督課助理」自己。\n"
-            "• 支援從看課表自動讀取主持人密碼領取主持人（可在 config.yaml 設定 zoom.auto_claim_host: true 開啟，預設關閉以免搶走老師權限）。\n\n"
+            "• 進入教室後若目前尚無主持人（Host），會自動以看課表的主持人密碼領取主持人權限；若已有主持人則自動略過，不搶老師權限（預設開啟；如需關閉可在 config.yaml 設 zoom.auto_claim_host: false）。\n\n"
             "【檢查更新與回報問題】\n"
             "• 按頂部「檢查更新」，程式會自動比對 GitHub 最新版本；有新版會先備份舊版再自動更新（不會動到設定與紀錄）。\n"
             "• 遇到問題時，按頂部「回報問題」，填寫狀況並可選擇附上截圖，程式會自動帶入今天的錯誤紀錄送出。\n\n"
