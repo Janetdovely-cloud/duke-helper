@@ -888,6 +888,27 @@ JS_PANEL_OPEN = r"""() => {
 JOINING_RE = re.compile(r"joining\.\.\.|connecting\.\.\.|正在加入|加入中|連線中", re.I)
 
 
+def read_participants_count(page):
+    """直接從 Zoom 面板標題『Participants (14)』抓取真實總人數，避免虛擬捲動只顯示 8 人"""
+    for fr in frames(page):
+        try:
+            n = fr.evaluate("""() => {
+                const els = document.querySelectorAll('[class*="participants"] *, h1, h2, h3, span, div, button');
+                for (const el of els) {
+                    const t = (el.textContent || "").trim();
+                    if (t.length > 30) continue;
+                    const m = t.match(/^(?:Participants|參與者)\\s*\\((\\d+)\\)$/i);
+                    if (m) return parseInt(m[1], 10);
+                }
+                return 0;
+            }""")
+            if n and n > 0:
+                return n
+        except Exception:
+            continue
+    return 0
+
+
 def read_participants(page):
     for attempt in range(3):
         for js in (JS_PARTICIPANTS, JS_PARTICIPANTS_WIDE):
@@ -1966,9 +1987,10 @@ def check(sess):
             sess.absent_alerts += 1
             sess.last_absent_alert = t
             late = max(0, (t - sess.start).total_seconds() / 60)
+            total = read_participants_count(pg) or len(items)
             alert("老師未上線",
-                  f"{sess.label}｜上課時間已過 {late:.0f} 分鐘，教室裡找不到老師（目前 {len(items)} 人在線）")
-            log("老師未上線", sess, f"第 {sess.absent_alerts} 次通知，在線 {len(items)} 人")
+                  f"{sess.label}｜上課時間已過 {late:.0f} 分鐘，教室裡找不到老師（目前 {total} 人在線）")
+            log("老師未上線", sess, f"第 {sess.absent_alerts} 次通知，在線 {total} 人")
         return
     sess.absent_miss = 0
     if sess.absent_alerts:

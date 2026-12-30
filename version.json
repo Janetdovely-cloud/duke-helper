@@ -1,6 +1,6 @@
 {
-  "version": "1.1.8",
-  "notes": "1. 修正參與者名單捲軸不在頂部時漏掉第 1～5 位講師／聯席主持人的問題（讀取前若未看到 Host/Co-host 會自動捲回最頂部重讀）",
+  "version": "1.1.9",
+  "notes": "1. 線上人數改為優先直接抓取 Participants 面板標題上的真實總人數（例如 Participants (14)）",
   "files": [
     "app/duke.py",
     "app/duke_gui.pyw"
